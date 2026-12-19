@@ -197,6 +197,49 @@ def remote_plan(ftp, root, files):
     return plan
 
 
+def remote_integrity(ftp, leaf):
+    digest = hashlib.sha256()
+    size = 0
+
+    def record(block):
+        nonlocal size
+        size += len(block)
+        digest.update(block)
+
+    ftp.retrbinary("RETR " + leaf, record)
+    return size, digest.hexdigest()
+
+
+def verified_replace(ftp, leaf, snapshot, digest, previous, report):
+    """Use only in the confirmed parent directory. Never unlink the target."""
+    size = snapshot.seek(0, os.SEEK_END)
+    snapshot.seek(0)
+    require(sha(snapshot) == digest, "El contenido local cambió")
+    snapshot.seek(0)
+    temporary = "md-stage-" + uuid4().hex + ".tmp"
+    require(temporary not in dict(ftp.mlsd()), "Temporal ocupado")
+    report["temporary"] = temporary
+    ftp.storbinary("STOR " + temporary, snapshot)
+    expected = (size, digest)
+    facts = dict(ftp.mlsd())
+    require(facts.get(temporary, {}).get("type") == "file", "Tipo temporal incorrecto")
+    require(remote_integrity(ftp, temporary) == expected, "Tamaño o SHA-256 temporal incorrecto")
+    current = facts.get(leaf)
+    if previous is None:
+        require(current is None, "Apareció un archivo en destino")
+    else:
+        require(current and current.get("type") == "file" and
+                fingerprint_remote(ftp, leaf) == previous, "Cambió el destino")
+    ftp.rename(temporary, leaf)
+    facts = dict(ftp.mlsd())
+    require(temporary not in facts and facts.get(leaf, {}).get("type") == "file",
+            "Renombrado incompleto")
+    require(remote_integrity(ftp, leaf) == expected, "Tamaño o SHA-256 final incorrecto")
+    report.pop("temporary")
+    return {"bytes": size, "sha256": digest, "temporary_verified": True,
+            "final_verified": True, "temporary_absent": True}
+
+
 def upload(ftp, root, output, files, plan, report):
     directories = {root}
     enter(ftp, root)
@@ -232,7 +275,8 @@ def upload(ftp, root, output, files, plan, report):
                        and facts.get("type") == "file" and fingerprint_remote(ftp, leaf) == previous)
             require(matches, f"Cambió el archivo remoto: {name}")
             report["in_progress"] = name
-            ftp.storbinary("STOR " + leaf, snapshot)
+            report.setdefault("integrity", {})[name] = verified_replace(
+                ftp, leaf, snapshot, files[name], previous, report)
         report["uploaded"].append(report.pop("in_progress"))
 
 

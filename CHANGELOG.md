@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Transfiere cada archivo nuevo o modificado a un temporal único en el mismo directorio para evitar bytes residuales al reemplazar archivos más largos.
+- Descarga el temporal y comprueba su tamaño y SHA-256. Revalida el destino antes de renombrar mediante RNFR/RNTO.
+- Verifica el archivo definitivo y la ausencia del temporal. Registra los resultados en `integrity` y detiene la publicación ante discrepancias.
+- Documenta la recuperación y añade pruebas de bytes sobrantes, corrupción del mismo tamaño, cambios concurrentes, renombrado rechazado y alteración del archivo final.
+
 ## 1.1.0
 
 - Documenta el flujo de auditoría FTPS de sólo lectura con PWD, MLSD, RETR y verificación SHA-256.

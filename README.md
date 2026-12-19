@@ -1,13 +1,13 @@
-# donweb-ftp-deploy 1.1.0
+# donweb-ftp-deploy 1.2.0
 
-Skill de Codex para auditar, simular y publicar releases web por FTP/FTPS. Requiere Python 3.11 o superior con biblioteca estándar y certificados de CA del sistema. El comando de build usa las herramientas del proyecto. El servidor FTP debe ofrecer MLSD y permitir leer los archivos que se comparan.
+Skill de Codex para auditar, simular y publicar releases web por FTP/FTPS. Requiere Python 3.11 o superior con biblioteca estándar y certificados de CA del sistema. El comando de build usa las herramientas del proyecto. El servidor FTP debe ofrecer MLSD y permitir leer los archivos que se comparan. Para publicar debe permitir crear temporales y renombrarlos mediante RNFR/RNTO, incluso sobre el destino existente en un reemplazo. La skill verifica tamaño y SHA-256 antes y después del renombrado.
 
-Para instalar desde un clon, verificá el tag con `git rev-parse v1.1.0^{commit}` y exportalo a un destino nuevo:
+Para instalar desde un clon, verificá el tag con `git rev-parse v1.2.0^{commit}` y exportalo a un destino nuevo:
 
 ```bash
 dest="$HOME/.agents/skills/donweb-ftp-deploy"
 mkdir -p "$(dirname "$dest")" && mkdir "$dest" &&
-  git archive v1.1.0 | tar -xf - -C "$dest"
+  git archive v1.2.0 | tar -xf - -C "$dest"
 ```
 
 Ejemplo de inventario para Astro desde la raíz de la skill:

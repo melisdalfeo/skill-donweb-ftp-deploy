@@ -225,5 +225,49 @@ class DeployTests(unittest.TestCase):
         self.assertNotIn("destination", report)
 
 
+class ReplacementTests(unittest.TestCase):
+    def test_verified_promotion(self):
+        from io import BytesIO
+        from hashlib import sha256
+        for fault in ("none", "extra", "same_size", "concurrent", "rename", "final"):
+            with self.subTest(fault=fault):
+                files = {"index.html": b"old-content"}
+                class Host:
+                    def mlsd(self):
+                        return [(n, {"type": "file"}) for n in files]
+
+                    def storbinary(self, cmd, stream):
+                        key = cmd[5:]
+                        assert key not in files
+                        files[key] = stream.read()
+                        if fault == "extra":
+                            files[key] += b"tml>"
+                        if fault == "same_size":
+                            files[key] = b"bad"
+                        if fault == "concurrent":
+                            files["index.html"] = b"other"
+
+                    def retrbinary(self, cmd, callback):
+                        callback(files[cmd[5:]])
+
+                    def rename(self, src, dst):
+                        if fault == "rename":
+                            raise OSError("refused")
+                        files[dst] = files.pop(src)
+                        if fault == "final":
+                            files[dst] += b"!"
+
+                args = (Host(), "index.html", BytesIO(b"new"), sha256(b"new").hexdigest(),
+                        sha256(b"old-content").hexdigest(), {})
+                if fault == "none":
+                    self.assertTrue(deploy.verified_replace(*args)["temporary_absent"])
+                    self.assertEqual(files, {"index.html": b"new"})
+                else:
+                    with self.assertRaises((OSError, deploy.ReleaseError)):
+                        deploy.verified_replace(*args)
+                    if fault != "final":
+                        self.assertEqual(files["index.html"], b"other" if fault == "concurrent" else b"old-content")
+
+
 if __name__ == "__main__":
     unittest.main()
